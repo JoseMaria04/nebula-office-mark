@@ -9,3 +9,6 @@ description = "Servidor local de la versión web de Nebula Office Mark"
 [dependencies]
 tiny_http = "0.12"
 rust-embed = { version = "8", features = ["debug-embed"] }
+
+[build-dependencies]
+tauri-winres = "0.3"
