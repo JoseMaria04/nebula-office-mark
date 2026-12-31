@@ -124,7 +124,10 @@ jobs:
           rm -f salida/*.idsig
           "$bt/apksigner" verify --verbose --print-certs "salida/$nombre" | tee /tmp/firma.txt
           [ -z "$HUELLA" ] || grep -q "certificate SHA-256 digest: $HUELLA" /tmp/firma.txt || { echo "::error::El APK no está firmado con la clave de siempre"; exit 1; }
-          "$bt/aapt2" dump badging "salida/$nombre" | grep -E "^package|SdkVersion|native-code|debuggable" || true
+          "$bt/aapt2" dump badging "salida/$nombre" > /tmp/datos.txt
+          grep -E "^package|SdkVersion|native-code|debuggable" /tmp/datos.txt
+          version="$(node -p 'require("./desktop/tauri.conf.json").version')"
+          grep -qF "versionName='$version'" /tmp/datos.txt || { echo "::error::El APK no lleva la versión $version"; exit 1; }
           ls -la salida
       - uses: actions/upload-artifact@v7
         with: { name: Android, path: salida, if-no-files-found: error, retention-days: 14 }
