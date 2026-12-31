@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#dfe3ec">
+  <title>Mark</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="main.css">
+  <link rel="stylesheet" href="preview.css">
+</head>
+<body>
+  <header id="topbar" data-tauri-drag-region>
+    <button class="icon" id="btn-sidebar" aria-label="Mostrar u ocultar documentos" data-icon="PanelLeft"></button>
+    <div id="title" data-tauri-drag-region>
+      <input id="doc-name" aria-label="Nombre del documento" spellcheck="false" autocomplete="off">
+      <span id="save-state" role="status"></span>
+    </div>
+    <div class="modes" role="group" aria-label="Vista">
+      <button data-mode="edit"><span data-icon="Pencil"></span>Editar</button>
+      <button data-mode="split"><span data-icon="Columns2"></span>Dividir</button>
+      <button data-mode="read"><span data-icon="Eye"></span>Leer</button>
+    </div>
+    <div class="actions" data-tauri-drag-region>
+      <button class="icon" id="btn-theme" aria-label="Cambiar tema" data-icon="SunMoon"></button>
+      <button class="icon" id="btn-palette" aria-label="Buscar y comandos" data-icon="Search"></button>
+    </div>
+    <div class="window" hidden>
+      <button data-win="minimize" aria-label="Minimizar" data-icon="Minus"></button>
+      <button data-win="toggleMaximize" aria-label="Maximizar" data-icon="Square"></button>
+      <button data-win="close" aria-label="Cerrar" data-icon="X"></button>
+    </div>
+  </header>
+
+  <div id="body">
+    <aside id="sidebar" aria-label="Documentos e índice">
+      <section class="docs">
+        <header><h2 id="library-name">Documentos</h2>
+          <button class="icon" id="btn-open" aria-label="Abrir archivo .md" data-icon="FolderOpen"></button>
+          <button class="icon" id="btn-new" aria-label="Nuevo documento" data-icon="Plus"></button></header>
+        <ul id="doc-list"></ul>
+      </section>
+      <section class="outline">
+        <header><h2>En esta página</h2></header>
+        <ul id="outline"></ul>
+      </section>
+    </aside>
+    <div id="scrim"></div>
+    <main id="main">
+    <div id="tabs" role="tablist" aria-label="Documentos abiertos" hidden></div>
+    <div id="toolbar" role="toolbar" aria-label="Herramientas"></div>
+    <div id="panes">
+      <section id="editor" aria-label="Editor"><h2 class="panel-name"><span data-icon="Pencil"></span>Editor</h2><div id="text"></div></section>
+      <div id="divider" role="separator" aria-orientation="vertical" aria-label="Ajustar ancho" tabindex="0"></div>
+      <section id="reader" aria-label="Vista previa"><h2 class="panel-name"><span data-icon="Eye"></span>Vista previa</h2><div id="preview" tabindex="-1"><article id="page" class="prose"></article></div></section>
+    </div>
+    </main>
+  </div>
+
+  <footer id="status"><span id="stat-pos"></span><span id="stat-words"></span></footer>
+  <div id="formatbar" role="toolbar" aria-label="Formato"></div>
+
+  <dialog id="palette" aria-label="Buscar y comandos">
+    <input id="palette-input" placeholder="Busca un documento, título o comando" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-list">
+    <ul id="palette-list" role="listbox"></ul>
+  </dialog>
+  <dialog id="confirm"><form method="dialog"><p></p><menu><button value="no">Cancelar</button><button value="yes" class="danger"></button></menu></form></dialog>
+  <div id="toast" role="status"></div>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

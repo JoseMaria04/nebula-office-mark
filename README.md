@@ -1,0 +1,80 @@
+# Nebula Office Mark
+
+Editor Markdown minimalista con vista previa en tiempo real. Forma parte de **Nebula Office**, una suite de apps en Rust. Sin cuentas y sin nube: tus archivos son tuyos.
+
+Una sola interfaz y un solo motor en Rust para Windows, Linux, web, Android e iOS.
+
+## Descargar
+
+Cada versión se publica en **Releases**. Las compilaciones de cada cambio están en **Actions → Compilar**, en el apartado *Artifacts*.
+
+| Dónde | Archivo |
+| --- | --- |
+| Windows | `Nebula Office Mark_…_x64-setup.exe` |
+| Linux | `.deb`, `.rpm` o `.AppImage` |
+| Web | `nebula-mark-web` y abre http://localhost:4321, o el `.zip` en cualquier hosting estático |
+| Android | `Nebula-Office-Mark-android-pruebas.apk` (64 bits) |
+| iOS | Solo simulador, por ahora |
+
+En las apps, los documentos son archivos `.md` normales en `Documentos/Nebula Office/Mark` (se puede elegir otra carpeta). En la web se guardan en el navegador: no se sincronizan entre dispositivos, así que exporta lo que quieras conservar.
+
+Las imágenes se copian en `imagenes/`, junto al documento. En la web se incrustan en el propio `.md`.
+
+## Atajos
+
+| Atajo | Acción |
+| --- | --- |
+| `Ctrl K` | Buscar documentos, títulos y comandos |
+| `Ctrl N` (`Ctrl Alt N` en la web) / `Ctrl O` | Nuevo / abrir |
+| `Ctrl S` / `Ctrl Mayús S` | Guardar ya / guardar como |
+| `Ctrl Tab` / `Ctrl W` | Cambiar / cerrar pestaña (en la app) |
+| `Ctrl Z` / `Ctrl Y` | Deshacer / rehacer |
+| `Ctrl Mayús I` | Insertar imagen (también se puede pegar o arrastrar) |
+| `Ctrl +` / `Ctrl -` | Tamaño del texto |
+| `Ctrl 1` `2` `3` | Editar, dividir, leer |
+| `Ctrl .` | Modo concentración |
+| `Ctrl B` `I` `E` | Negrita, cursiva, código |
+| `Ctrl F` | Buscar y reemplazar |
+| `Ctrl P` | Imprimir o guardar como PDF |
+
+## Desarrollo
+
+Hace falta Rust, Node 20+ y `rustup target add wasm32-unknown-unknown`.
+
+```sh
+npm install
+npm run web         # versión web en http://localhost:4321
+npm run app         # app de escritorio en desarrollo
+npm run app:build   # instaladores para el sistema actual
+cargo test -p mark-core -p nebula-mark
+```
+
+Para publicar la web basta con subir `dist/` a cualquier hosting estático con HTTPS; también se puede instalar como app desde el navegador. `nebula-mark-web --lan` la abre a tu red local.
+
+Linux desde cualquier sistema con Docker:
+
+```sh
+npm run build
+docker build -f packaging/linux.Dockerfile --output release/linux .
+```
+
+### Móvil
+
+- **Android:** Android Studio con SDK y NDK instalados, y `ANDROID_HOME` y `NDK_HOME` definidos. Después `npx tauri android init` y `npx tauri android build --debug --apk`.
+- **iOS:** solo en un Mac con Xcode. Después `npx tauri ios init` y `npx tauri ios dev`. Para un iPhone real hace falta firmar con una cuenta de Apple.
+
+### Publicar una versión
+
+GitHub compila todo. Cambia la versión en `Cargo.toml` y `package.json`, y sube una etiqueta:
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+## Estructura
+
+- `crates/core`: motor Markdown (bloques HTML, índice, estadísticas), compilado a WebAssembly
+- `crates/server`: servidor web con la interfaz incrustada
+- `desktop`: app nativa con Tauri (escritorio y móvil)
+- `ui`: interfaz compartida

@@ -1,0 +1,19 @@
+:root {
+  color-scheme: light;
+  --desk: #dfe3ec; --paper: #ffffff; --draft: #f1f4fa; --side: #1d2c6b; --edge: #c6ccda; --solid: #1f4fd8; --ink: #171a21; --soft: #4a5060; --muted: #676e7e;
+  --line: #d9dde6; --hover: #d0d6e3; --accent: #1f4fd8; --wash: #1f4fd81a; --code: #f3f4f7;
+  --red: #c0342b; --green: #197a4b; --amber: #96600a; --violet: #7a3fc0; --cyan: #0b7285;
+  --shadow: 0 1px 2px #171a2112, 0 8px 28px #171a210d;
+  --float: 0 2px 6px #171a2114, 0 18px 50px #171a2130;
+  --sans: "Geist Variable", system-ui, "Segoe UI", sans-serif;
+  --mono: "Geist Mono Variable", ui-monospace, "Cascadia Code", Consolas, monospace;
+  --serif: "Newsreader Variable", Georgia, serif;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --desk: #08090c; --paper: #242a37; --draft: #12151c; --side: #1b2757; --edge: #353d4e; --solid: #3d63e2; --ink: #e6e9f0; --soft: #b7bdca; --muted: #98a0b3;
+  --line: #3a4254; --hover: #232936; --accent: #8fabff; --wash: #8fabff24; --code: #1a1f2a;
+  --red: #ff8f85; --green: #7fd6a4; --amber: #e8bd6d; --violet: #c8a6ff; --cyan: #7dd0e0;
+  --shadow: 0 0 0 1px #ffffff0a, 0 8px 28px #0004;
+  --float: 0 0 0 1px #ffffff14, 0 18px 50px #000a;
+}

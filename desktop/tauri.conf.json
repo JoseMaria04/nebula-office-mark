@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Nebula Office Mark",
+  "identifier": "io.github.josemaria04.mark",
+  "build": { "frontendDist": "../dist", "beforeBuildCommand": "npm run build" },
+  "app": {
+    "windows": [{
+      "title": "Mark", "width": 1240, "height": 800, "minWidth": 480, "minHeight": 400,
+      "decorations": false, "shadow": true
+    }],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https: http: data: blob: asset: http://asset.localhost; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'",
+      "assetProtocol": { "enable": true, "scope": [] }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "publisher": "Nebula Office",
+    "targets": "all",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "category": "Productivity",
+    "shortDescription": "Editor Markdown minimalista",
+    "fileAssociations": [{ "ext": ["md", "markdown"], "mimeType": "text/markdown", "role": "Editor", "name": "Markdown" }],
+    "windows": { "nsis": { "languages": ["Spanish", "English"], "installMode": "currentUser" } }
+  }
+}
