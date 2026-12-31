@@ -9,7 +9,7 @@
 mod wasm;
 
 use pulldown_cmark::{
-    html, CodeBlockKind, CowStr, Event, Options, Parser, Tag, TagEnd,
+    html, CodeBlockKind, CowStr, Event, LinkType, Options, Parser, Tag, TagEnd,
     TextMergeWithOffset,
 };
 use serde::Serialize;
@@ -52,6 +52,7 @@ fn options() -> Options {
         | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS
         | Options::ENABLE_MATH
         | Options::ENABLE_GFM
+        | Options::ENABLE_WIKILINKS
 }
 
 pub fn render(src: &str) -> Document {
@@ -70,6 +71,7 @@ pub fn render(src: &str) -> Document {
     let mut open_html = 0i32;
     let mut heading: Option<(usize, String)> = None;
     let (mut in_link, mut in_code, mut in_meta) = (0usize, false, false);
+    let mut wiki_images: Vec<bool> = Vec::new();
 
     for (event, range) in TextMergeWithOffset::new(Parser::new_ext(src, options()).into_offset_iter())
     {
@@ -103,7 +105,17 @@ pub fn render(src: &str) -> Document {
                     Tag::MetadataBlock(_) => in_meta = true,
                     _ => {}
                 }
+                if let Tag::Image { link_type, .. } = &tag {
+                    wiki_images.push(matches!(link_type, LinkType::WikiLink { .. }));
+                }
                 match tag {
+                    // [[Nota]] y ![[foto.png]]: la interfaz sabe qué archivo es cada uno.
+                    Tag::Link { link_type: LinkType::WikiLink { .. }, dest_url, .. } => {
+                        buf.push(raw(format!("<a href=\"#\" data-wiki=\"{}\">", attribute(&dest_url))));
+                    }
+                    Tag::Image { link_type: LinkType::WikiLink { .. }, dest_url, .. } => {
+                        buf.push(raw(format!("<span data-wiki-embed=\"{}\">", attribute(&dest_url))));
+                    }
                     // La numeración la llevamos nosotros porque cada bloque se
                     // escribe por separado.
                     Tag::FootnoteDefinition(name) => {
@@ -150,6 +162,8 @@ pub fn render(src: &str) -> Document {
                     if depth == 0 && open_html <= 0 {
                         notes.definitions.push_str(&write(&mut buf));
                     }
+                } else if end == TagEnd::Image && wiki_images.pop() == Some(true) {
+                    buf.push(raw("</span>".into()));
                 } else {
                     buf.push(Event::End(end));
                 }
@@ -257,6 +271,10 @@ fn unique_slug(text: &str, seen: &mut HashMap<String, usize>) -> String {
 
 fn escape(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+fn attribute(text: &str) -> String {
+    escape(text).replace('"', "&quot;")
 }
 
 fn math(tex: &str, display: bool) -> String {
@@ -394,6 +412,17 @@ mod tests {
         assert!(h.contains("<a href=\"http://b.com\">"), "{h}");
         assert!(!html("`https://a.com`").contains("<a"));
         assert_eq!(html("[https://a.com](https://b.com)").matches("<a").count(), 1);
+    }
+
+    #[test]
+    fn enlaces_entre_notas() {
+        let h = html("Ver [[Guía \"uno\"#Uso|la guía]] y [[Otra]].");
+        assert!(h.contains("data-wiki=\"Guía &quot;uno&quot;#Uso\">la guía</a>"), "{h}");
+        assert!(h.contains("data-wiki=\"Otra\">Otra</a>"), "{h}");
+        let h = html("![[foto.png]] ![a](b.png) [x][[y]]");
+        assert!(h.contains("<span data-wiki-embed=\"foto.png\">foto.png</span>"), "{h}");
+        assert!(h.contains("<img src=\"b.png\" alt=\"a\""), "{h}");
+        assert!(!html("`[[Otra]]`").contains("data-wiki"));
     }
 
     #[test]

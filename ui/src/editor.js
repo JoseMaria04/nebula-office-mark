@@ -5,6 +5,7 @@ import { markdown, markdownLanguage, markdownKeymap } from "@codemirror/lang-mar
 import { languages } from "@codemirror/language-data";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { search, searchKeymap, highlightSelectionMatches, openSearchPanel, gotoLine } from "@codemirror/search";
+import { autocompletion } from "@codemirror/autocomplete";
 import { tags as t } from "@lezer/highlight";
 import { icon } from "./icons.js";
 
@@ -150,12 +151,24 @@ export function formatButton(f, view) {
   return b;
 }
 
-export function createEditor(parent, { onChange, onCursor, onImages }) {
+// Al escribir [[ propone los documentos de la carpeta.
+const linkCompletion = (names) => (context) => {
+  const m = context.matchBefore(/\[\[[^\[\]|#\n]*$/);
+  if (!m) return null;
+  const apply = (view, c, from, to) => {
+    const closed = view.state.sliceDoc(to, to + 2) === "]]";
+    view.dispatch({ changes: { from, to, insert: c.label + (closed ? "" : "]]") }, selection: { anchor: from + c.label.length + 2 }, userEvent: "input.complete" });
+  };
+  return { from: m.from + 2, options: names().map((n) => ({ ...n, apply })), validFor: /^[^\[\]|#\n]*$/ };
+};
+
+export function createEditor(parent, { onChange, onCursor, onImages, linkNames }) {
   const extensions = [
     history(), drawSelection(), dropCursor(), EditorView.lineWrapping, phrases, search({ top: true }),
     highlightSelectionMatches({ minSelectionLength: 3 }),
     markdown({ base: markdownLanguage, codeLanguages: languages }), syntaxHighlighting(colors),
     placeholder("Escribe algo…"), bubble, embedded,
+    autocompletion({ override: [linkCompletion(linkNames)], icons: false }),
     EditorView.domEventHandlers({
       paste(e, view) {
         const images = [...e.clipboardData.files].filter((f) => f.type.startsWith("image/"));
