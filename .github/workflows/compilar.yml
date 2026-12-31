@@ -86,18 +86,45 @@ jobs:
       - run: node packaging/version.mjs "$VERSION"
         shell: bash
       - run: npm ci
-      # APK de pruebas para móviles de 64 bits: se instala directamente.
+      # APK para móviles de 64 bits, todavía sin firmar.
       - name: APK
-        env:
-          CARGO_PROFILE_DEV_STRIP: "true"
-          CARGO_PROFILE_DEV_OPT_LEVEL: s
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           npx tauri android init --ci
           npx tauri icon ui/public/icon.svg -o desktop/icons
-          npx tauri android build --debug --apk --target aarch64
+          npx tauri android build --apk --target aarch64
+      # La clave solo existe en este paso. Siempre tiene que ser la misma: si cambia,
+      # Android no deja actualizar la app sin desinstalarla.
+      - name: Firmar
+        env:
+          CLAVE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          HUELLA: 65215b48ccacf4885040de75b494ed76edde443cc88ba7898ef5204af029d431
+        run: |
+          bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          ks="$RUNNER_TEMP/clave.jks"
+          trap 'rm -f "$ks"' EXIT
+          nombre=Nebula-Office-Mark-android.apk
+          if [ -n "$CLAVE" ]; then
+            printf %s "$CLAVE" | base64 -d > "$ks"
+          elif [ -n "$VERSION" ]; then
+            echo "::error::Falta el secreto ANDROID_KEYSTORE_BASE64: no se publica sin la firma fija"
+            exit 1
+          else
+            # Pull requests de fuera: no reciben los secretos, se firma con una clave de usar y tirar.
+            nombre=Nebula-Office-Mark-android-pruebas.apk HUELLA=
+            export KS_PASS=pruebas
+            keytool -genkeypair -keystore "$ks" -storetype PKCS12 -alias nebula-office-mark -keyalg RSA -keysize 2048 -validity 365 -dname CN=pruebas -storepass "$KS_PASS"
+          fi
+          apk="$(find desktop/gen/android -name '*-release-unsigned.apk')"
+          [ -f "$apk" ]
           mkdir salida
-          cp "$(find desktop/gen/android -name '*.apk' | head -1)" salida/Nebula-Office-Mark-android-pruebas.apk
+          "$bt/zipalign" -P 16 4 "$apk" "salida/$nombre"
+          "$bt/apksigner" sign --ks "$ks" --ks-key-alias nebula-office-mark --ks-pass env:KS_PASS "salida/$nombre"
+          rm -f salida/*.idsig
+          "$bt/apksigner" verify --verbose --print-certs "salida/$nombre" | tee /tmp/firma.txt
+          [ -z "$HUELLA" ] || grep -q "certificate SHA-256 digest: $HUELLA" /tmp/firma.txt || { echo "::error::El APK no está firmado con la clave de siempre"; exit 1; }
+          "$bt/aapt2" dump badging "salida/$nombre" | grep -E "^package|SdkVersion|native-code|debuggable" || true
           ls -la salida
       - uses: actions/upload-artifact@v7
         with: { name: Android, path: salida, if-no-files-found: error, retention-days: 14 }

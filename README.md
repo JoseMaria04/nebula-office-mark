@@ -13,7 +13,7 @@ Cada versión se publica en **Releases**. Las compilaciones de cada cambio está
 | Windows | `Nebula Office Mark_…_x64-setup.exe` |
 | Linux | `.deb`, `.rpm` o `.AppImage` |
 | Web | `nebula-mark-web` y abre http://localhost:4321, o el `.zip` en cualquier hosting estático |
-| Android | `Nebula-Office-Mark-android-pruebas.apk` (64 bits) |
+| Android | `Nebula-Office-Mark-android.apk` (64 bits) |
 | iOS | Solo simulador, por ahora |
 
 En las apps, los documentos son archivos `.md` normales en `Documentos/Nebula Office/Mark` (se puede elegir otra carpeta). En la web se guardan en el navegador: no se sincronizan entre dispositivos, así que exporta lo que quieras conservar.
@@ -71,6 +71,8 @@ Crea un tag y GitHub hace el resto: pone esa versión, compila todas las platafo
 git tag v0.1.0
 git push origin v0.1.0
 ```
+
+El APK de Android se firma siempre con la misma clave, guardada en los secretos `ANDROID_KEYSTORE_BASE64` y `ANDROID_KEYSTORE_PASSWORD` del repositorio.
 
 Con un sufijo, como `v0.2.0-beta.1`, se marca como versión preliminar. Si falla alguna plataforma no se publica nada. Para ensayar, lanza **Actions → Compilar → Run workflow** con una versión: crea un borrador que solo ve el equipo.
 
