@@ -426,24 +426,26 @@ function showUpdate(title, detail, action, run, dismissed) {
   box.replaceChildren(text, go, close);
 }
 const saved = async () => { await saveNow(); if (current?.dirty) throw Error("hay cambios sin guardar"); };
-async function download(found) {
-  if (!store.updates) return false;
+// Devuelve false si este paquete no se actualiza solo (.deb, .rpm, móvil o web).
+async function download(asked) {
+  if (!store.updates || !prefs.updates) return false;
   try {
     const got = await store.updates.download();
-    if (!got) return false;
+    if (!got) { if (asked) toast(`Tienes la última versión (${version})`); return true; }
     if (!prefs.updates) { store.updates.discard(); return true; } // Se desactivó mientras descargaba.
+    if (asked) toast(`Mark ${got} está lista: se instalará al cerrar`);
     if (got !== ready) showUpdate(`Mark ${got} está lista`, "Se instalará sola al cerrar la app.", "Reiniciar ahora", async () => { await saved(); await store.updates.restart(); });
     ready = got;
     return true;
-  } catch (e) { console.info(`Sin actualización automática a la ${found}:`, e); return false; }
+  } catch (e) { console.info("Sin actualización automática:", e); return false; }
 }
 async function checkUpdates(asked = false) {
   if (!asked && (!prefs.updates || Date.now() - checkedAt < updateEvery)) return;
   checkedAt = Date.now();
   try {
+    if (await download(asked)) return;
     const found = await findUpdate();
     if (!found) { if (asked) toast(`Tienes la última versión (${version})`); return; }
-    if (prefs.updates && await download(found)) { if (asked) toast(`Mark ${ready} está lista: se instalará al cerrar`); return; }
     if (!asked && found === prefs.skipped) return;
     const skip = () => { prefs.skipped = found; save(); };
     if (native) showUpdate("Hay una versión nueva de Mark", `Tienes la ${version} y ya está la ${found}.`, "Descargar", () => store.openLink(downloads), skip);
