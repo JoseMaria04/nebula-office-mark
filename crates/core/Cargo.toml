@@ -2,6 +2,8 @@
 name = "mark-core"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
+repository.workspace = true
 description = "Motor Markdown de Mark: bloques HTML, índice y estadísticas"
 
 [lib]

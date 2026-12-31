@@ -2,6 +2,8 @@
 name = "nebula-mark"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
+repository.workspace = true
 description = "Editor Markdown minimalista"
 
 [lib]

@@ -78,3 +78,9 @@ git push origin v0.1.0
 - `crates/server`: servidor web con la interfaz incrustada
 - `desktop`: app nativa con Tauri (escritorio y móvil)
 - `ui`: interfaz compartida
+
+## Licencia
+
+[GPL-3.0](LICENSE). Puedes usar, modificar y compartir este programa; si distribuyes una versión modificada, tiene que llevar la misma licencia y su código.
+
+Las tipografías Geist y Newsreader incluidas tienen licencia SIL Open Font License.
