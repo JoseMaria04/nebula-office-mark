@@ -99,7 +99,7 @@ jobs:
         env:
           CLAVE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          HUELLA: 65215b48ccacf4885040de75b494ed76edde443cc88ba7898ef5204af029d431
+          HUELLA: 64ea141ff5992422bc3c41ca7e5ac64d55b3639da02db08ec503b841f932b62e
         run: |
           bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           ks="$RUNNER_TEMP/clave.jks"
@@ -114,13 +114,13 @@ jobs:
             # Pull requests de fuera: no reciben los secretos, se firma con una clave de usar y tirar.
             nombre=Nebula-Office-Mark-android-pruebas.apk HUELLA=
             export KS_PASS=pruebas
-            keytool -genkeypair -keystore "$ks" -storetype PKCS12 -alias nebula-office-mark -keyalg RSA -keysize 2048 -validity 365 -dname CN=pruebas -storepass "$KS_PASS"
+            keytool -genkeypair -keystore "$ks" -storetype PKCS12 -alias nebula-office -keyalg RSA -keysize 2048 -validity 365 -dname CN=pruebas -storepass "$KS_PASS"
           fi
           apk="$(find desktop/gen/android -name '*-release-unsigned.apk')"
           [ -f "$apk" ]
           mkdir salida
           "$bt/zipalign" -P 16 4 "$apk" "salida/$nombre"
-          "$bt/apksigner" sign --ks "$ks" --ks-key-alias nebula-office-mark --ks-pass env:KS_PASS "salida/$nombre"
+          "$bt/apksigner" sign --ks "$ks" --ks-key-alias nebula-office --ks-pass env:KS_PASS "salida/$nombre"
           rm -f salida/*.idsig
           "$bt/apksigner" verify --verbose --print-certs "salida/$nombre" | tee /tmp/firma.txt
           [ -z "$HUELLA" ] || grep -q "certificate SHA-256 digest: $HUELLA" /tmp/firma.txt || { echo "::error::El APK no está firmado con la clave de siempre"; exit 1; }
