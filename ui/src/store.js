@@ -32,6 +32,9 @@ const nativeStore = {
     const absolute = /^([a-z]:[\\/]|\/)/i.test(path);
     return convertFileSrc(absolute ? path : key.replace(/[^\\/]*$/, "") + path);
   },
+  show: (dark) => mobile ? null : invoke("show_window", { dark }),
+  // Actualización automática: solo en el escritorio.
+  updates: mobile ? null : { download: () => invoke("update_download"), restart: () => invoke("update_restart"), discard: () => invoke("update_discard"), finish: () => invoke("finish") },
   get window() { return mobile ? null : getCurrentWindow(); },
 };
 

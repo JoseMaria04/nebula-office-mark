@@ -414,36 +414,50 @@ async function print() {
 // ── Versiones nuevas ─────────────────────────────────────────
 const updateEvery = 6 * 60 * 60 * 1000;
 let checkedAt = 0;
-function showUpdate(found) {
-  const box = $("#update"), text = document.createElement("p"), go = document.createElement("button"), close = document.createElement("button");
-  const name = document.createElement("strong");
-  name.textContent = "Hay una versión nueva de Mark";
-  text.append(name, native ? `Tienes la ${version} y ya está la ${found}.` : `Recarga para usar la ${found}. Tus documentos se conservan.`);
-  go.className = "primary"; go.textContent = native ? "Descargar" : "Recargar";
-  go.onclick = async () => {
-    if (native) return store.openLink(downloads);
-    await saveNow();
-    location.reload();
-  };
-  close.className = "icon"; close.ariaLabel = "No avisar más de esta versión"; close.title = close.ariaLabel; close.append(icon("X"));
-  close.onclick = () => { prefs.skipped = found; save(); box.replaceChildren(); };
+let ready = null; // Versión ya descargada, que se instala al cerrar.
+function showUpdate(title, detail, action, run, dismissed) {
+  const box = $("#update"), text = document.createElement("p"), name = document.createElement("strong");
+  const go = document.createElement("button"), close = document.createElement("button");
+  name.textContent = title; text.append(name, detail);
+  go.className = "primary"; go.textContent = action;
+  go.onclick = () => Promise.resolve().then(run).catch(failed("No se pudo actualizar"));
+  close.className = "icon"; close.ariaLabel = "Cerrar aviso"; close.title = close.ariaLabel; close.append(icon("X"));
+  close.onclick = () => { dismissed?.(); box.replaceChildren(); };
   box.replaceChildren(text, go, close);
+}
+const saved = async () => { await saveNow(); if (current?.dirty) throw Error("hay cambios sin guardar"); };
+async function download(found) {
+  if (!store.updates) return false;
+  try {
+    const got = await store.updates.download();
+    if (!got) return false;
+    if (!prefs.updates) { store.updates.discard(); return true; } // Se desactivó mientras descargaba.
+    if (got !== ready) showUpdate(`Mark ${got} está lista`, "Se instalará sola al cerrar la app.", "Reiniciar ahora", async () => { await saved(); await store.updates.restart(); });
+    ready = got;
+    return true;
+  } catch (e) { console.info(`Sin actualización automática a la ${found}:`, e); return false; }
 }
 async function checkUpdates(asked = false) {
   if (!asked && (!prefs.updates || Date.now() - checkedAt < updateEvery)) return;
   checkedAt = Date.now();
   try {
     const found = await findUpdate();
-    if (found && (asked || found !== prefs.skipped)) showUpdate(found);
-    else if (asked) toast(`Tienes la última versión (${version})`);
+    if (!found) { if (asked) toast(`Tienes la última versión (${version})`); return; }
+    if (prefs.updates && await download(found)) { if (asked) toast(`Mark ${ready} está lista: se instalará al cerrar`); return; }
+    if (!asked && found === prefs.skipped) return;
+    const skip = () => { prefs.skipped = found; save(); };
+    if (native) showUpdate("Hay una versión nueva de Mark", `Tienes la ${version} y ya está la ${found}.`, "Descargar", () => store.openLink(downloads), skip);
+    else showUpdate("Hay una versión nueva de Mark", `Recarga para usar la ${found}. Tus documentos se conservan.`, "Recargar", async () => { await saved(); location.reload(); }, skip);
   } catch (e) {
     if (asked) failed("No se pudo comprobar")(e); // Sin conexión no se molesta: se vuelve a mirar más tarde.
   }
 }
 function toggleUpdates() {
   prefs.updates = !prefs.updates; save();
-  toast(prefs.updates ? "Mark avisará cuando haya una versión nueva" : "Mark ya no buscará versiones nuevas");
-  if (prefs.updates) { checkedAt = 0; checkUpdates(); } else $("#update").replaceChildren();
+  toast(prefs.updates ? "Mark se mantendrá al día" : "Mark ya no buscará versiones nuevas");
+  if (prefs.updates) { checkedAt = 0; return checkUpdates(); }
+  ready = null; $("#update").replaceChildren();
+  return store.updates?.discard();
 }
 
 // ── Comandos y paleta ────────────────────────────────────────
@@ -472,7 +486,7 @@ const commands = [
   cmd("Guardar una copia .md", "Download", exportMd),
   ...(mobile ? [] : [cmd("Imprimir o guardar como PDF", "Printer", print, "Mod+P")]),
   cmd("Buscar actualizaciones", "Download", () => checkUpdates(true)),
-  cmd("Activar o desactivar avisos de versión nueva", "Download", toggleUpdates),
+  cmd("Activar o desactivar actualizaciones", "Download", toggleUpdates),
   ...formats.map((f) => cmd(f.name, f.icon, () => { if (mode === "read") setMode("edit", false); f.run(editor.view); }, f.key?.replaceAll("-", "+"))),
 ].map((c) => ({ ...c, run: () => Promise.resolve().then(c.run).catch(failed("No se pudo completar")) }));
 
@@ -607,7 +621,8 @@ if (store.window) {
   for (const b of document.querySelectorAll("[data-win]")) b.onclick = () => win[b.dataset.win]();
   win.onCloseRequested(async (e) => {
     await saveNow();
-    if (current?.dirty && !await confirm("No se han podido guardar los últimos cambios. ¿Salir y perderlos?", "Salir sin guardar")) e.preventDefault();
+    if (current?.dirty && !await confirm("No se han podido guardar los últimos cambios. ¿Salir y perderlos?", "Salir sin guardar")) return e.preventDefault();
+    if (ready) { e.preventDefault(); await store.updates.finish(); }
   });
 }
 
@@ -632,6 +647,7 @@ try {
   store.onOpen(openExternal);
   store.onImage(async (path) => { try { insertImage(path.split(/[\\/]/).pop(), await store.copyImage(current.key, path)); } catch (e) { failed("No se pudo insertar la imagen")(e); } });
 } catch (e) { failed("Mark no pudo arrancar")(e); }
+store.show?.(root.dataset.theme === "dark")?.catch(console.error);
 if (!native && "serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("sw.js").catch(console.error);
 checkUpdates();
 setInterval(() => checkUpdates(), updateEvery + 1000);

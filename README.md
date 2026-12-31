@@ -20,9 +20,17 @@ En las apps, los documentos son archivos `.md` normales en `Documentos/Nebula Of
 
 Las imágenes se copian en `imagenes/`, junto al documento. En la web se incrustan en el propio `.md`.
 
-## Versiones nuevas
+## Actualizaciones
 
-Mark avisa cuando hay una versión nueva. La app pregunta a GitHub al abrirse y cada 6 horas; solo pide el número de la última versión y no envía nada de tus documentos. La web mira la versión de su propio sitio. Se desactiva desde `Ctrl K` → «Activar o desactivar avisos de versión nueva».
+Mark busca una versión nueva al abrirse y cada 6 horas. Para ello pregunta a GitHub; no envía nada de tus documentos.
+
+| Dónde | Qué hace |
+| --- | --- |
+| Windows y Linux (AppImage) | La descarga y la instala al cerrar la app, o al momento si pulsas «Reiniciar ahora» |
+| Linux (`.deb`, `.rpm`) y Android | Avisa y lleva a la descarga |
+| Web | Avisa cuando su sitio se ha actualizado |
+
+Se desactiva desde `Ctrl K` → «Activar o desactivar actualizaciones».
 
 ## Atajos
 
@@ -77,6 +85,8 @@ git push origin v0.1.0
 ```
 
 El APK de Android se firma siempre con la clave común de Nebula Office, guardada en los secretos `ANDROID_KEYSTORE_BASE64` y `ANDROID_KEYSTORE_PASSWORD` del repositorio.
+
+Las actualizaciones automáticas van firmadas con `TAURI_SIGNING_PRIVATE_KEY`; la clave pública está en `desktop/tauri.conf.json`. Si se pierde la privada, las apps instaladas no podrán volver a actualizarse solas.
 
 Con un sufijo, como `v0.2.0-beta.1`, se marca como versión preliminar. Si falla Windows, Linux, la web o Android no se publica nada; iOS se añade a la versión cuando termina. Para ensayar, lanza **Actions → Compilar → Run workflow** con una versión: crea un borrador que solo ve el equipo.
 

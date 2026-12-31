@@ -1,1 +1,1 @@
-{ "productName": "Mark" }
+{ "productName": "Mark", "app": { "windows": [{ "title": "Mark" }] } }

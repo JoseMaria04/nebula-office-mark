@@ -4,6 +4,8 @@
 //! la persona haya abierto expresamente; esa comprobación se hace aquí.
 
 mod files;
+#[cfg(desktop)]
+mod update;
 
 use files::{Doc, File, Result};
 use serde::{Deserialize, Serialize};
@@ -14,6 +16,8 @@ use std::{
 };
 #[cfg(desktop)]
 use tauri::Emitter;
+#[cfg(desktop)]
+use tauri_plugin_window_state::StateFlags;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
@@ -240,6 +244,18 @@ fn initial_file(app: State<App>) -> Option<PathBuf> {
     app.initial.lock().unwrap().take()
 }
 
+/// La interfaz ya está dibujada. Hasta entonces la ventana está oculta, porque
+/// se vería en blanco. Los colores son `--desk` en tokens.css.
+#[cfg(desktop)]
+#[tauri::command]
+fn show_window(window: tauri::WebviewWindow, dark: bool) -> Result<()> {
+    use tauri::window::Color;
+    let desk = if dark { Color(0x08, 0x09, 0x0c, 0xff) } else { Color(0xdf, 0xe3, 0xec, 0xff) };
+    window.set_background_color(Some(desk)).map_err(|e| e.to_string())?;
+    window.show().map_err(|e| e.to_string())?;
+    window.set_focus().map_err(|e| e.to_string())
+}
+
 /// Archivo Markdown indicado al abrir la app («Abrir con…»).
 #[cfg(desktop)]
 fn file_in_args(args: &[String], cwd: &Path) -> Option<PathBuf> {
@@ -267,7 +283,14 @@ pub fn run() {
                     let _ = window.set_focus();
                 }
             }))
-            .plugin(tauri_plugin_window_state::Builder::default().build())
+            .plugin(
+                // La ventana no se muestra al recuperar su tamaño, sino en `show_window`.
+                tauri_plugin_window_state::Builder::default()
+                    .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE)
+                    .build(),
+            )
+            .plugin(tauri_plugin_updater::Builder::new().build())
+            .manage(update::Next::default())
             .on_window_event(|window, event| {
                 if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
                     let app = window.app_handle();
@@ -316,12 +339,26 @@ pub fn run() {
                     let path = grant(app.handle(), path);
                     *app.state::<App>().initial.lock().unwrap() = Some(path);
                 }
+                // Si la interfaz no llegara a cargar, la ventana aparece igualmente.
+                if let Some(window) = app.get_webview_window("main") {
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_secs(5));
+                        if !window.is_visible().unwrap_or(true) {
+                            let _ = window.show();
+                        }
+                    });
+                }
             }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             list_docs, read_doc, write_doc, create_doc, rename_doc, delete_doc, open_file,
-            pick_folder, export_file, save_as, save_image, copy_image, initial_file
+            pick_folder, export_file, save_as, save_image, copy_image, initial_file,
+            #[cfg(desktop)] show_window,
+            #[cfg(desktop)] update::update_download,
+            #[cfg(desktop)] update::update_restart,
+            #[cfg(desktop)] update::update_discard,
+            #[cfg(desktop)] update::finish
         ])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar Mark");
