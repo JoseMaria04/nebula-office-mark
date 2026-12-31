@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "tauri": "tauri",
     "build": "node build.mjs",
     "web": "node build.mjs && cargo run --release -p nebula-mark-web",
     "app": "node build.mjs && tauri dev",

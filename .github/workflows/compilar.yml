@@ -1,6 +1,5 @@
 # Prueba y compila Nebula Office Mark para todas las plataformas.
-#  · En cada cambio en main: Windows, Linux, web y Android.
-#  · A mano (Actions → Compilar → Run workflow) o con una etiqueta v*: también iOS.
+#  · En cada cambio en main, o a mano (Actions → Compilar → Run workflow).
 #  · Con una etiqueta v*: además crea la versión en Releases con todos los archivos.
 name: Compilar
 on:
@@ -92,8 +91,6 @@ jobs:
 
   ios:
     name: iOS (simulador)
-    # Los minutos de macOS cuentan mucho más en repositorios privados.
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
