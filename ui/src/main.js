@@ -4,6 +4,7 @@ import { createPreview } from "./preview.js";
 import { icon } from "./icons.js";
 import { store, native, mobile } from "./store.js";
 import { welcome } from "./welcome.js";
+import { version, downloads, findUpdate } from "./updates.js";
 
 const $ = (s) => document.querySelector(s);
 const root = document.documentElement;
@@ -13,7 +14,7 @@ const systemDark = matchMedia("(prefers-color-scheme: dark)");
 const ui = { sidebar: $("#sidebar"), name: $("#doc-name"), state: $("#save-state"), pane: $("#preview"), page: $("#page"), panes: $("#panes"), divider: $("#divider") };
 
 // ── Preferencias ─────────────────────────────────────────────
-const prefs = { theme: "auto", mode: "split", sidebar: "open", split: 50, font: "sans", last: null, tabs: [], toolbar: "on", zoom: 1 };
+const prefs = { theme: "auto", mode: "split", sidebar: "open", split: 50, font: "sans", last: null, tabs: [], toolbar: "on", zoom: 1, updates: true, skipped: null };
 try { Object.assign(prefs, JSON.parse(localStorage.nebulaMark ?? "{}")); } catch {}
 const save = () => { try { localStorage.nebulaMark = JSON.stringify(prefs); } catch {} };
 
@@ -410,6 +411,41 @@ async function print() {
   root.dataset.theme = theme;
 }
 
+// ── Versiones nuevas ─────────────────────────────────────────
+const updateEvery = 6 * 60 * 60 * 1000;
+let checkedAt = 0;
+function showUpdate(found) {
+  const box = $("#update"), text = document.createElement("p"), go = document.createElement("button"), close = document.createElement("button");
+  const name = document.createElement("strong");
+  name.textContent = "Hay una versión nueva de Mark";
+  text.append(name, native ? `Tienes la ${version} y ya está la ${found}.` : `Recarga para usar la ${found}. Tus documentos se conservan.`);
+  go.className = "primary"; go.textContent = native ? "Descargar" : "Recargar";
+  go.onclick = async () => {
+    if (native) return store.openLink(downloads);
+    await saveNow();
+    location.reload();
+  };
+  close.className = "icon"; close.ariaLabel = "No avisar más de esta versión"; close.title = close.ariaLabel; close.append(icon("X"));
+  close.onclick = () => { prefs.skipped = found; save(); box.replaceChildren(); };
+  box.replaceChildren(text, go, close);
+}
+async function checkUpdates(asked = false) {
+  if (!asked && (!prefs.updates || Date.now() - checkedAt < updateEvery)) return;
+  checkedAt = Date.now();
+  try {
+    const found = await findUpdate();
+    if (found && (asked || found !== prefs.skipped)) showUpdate(found);
+    else if (asked) toast(`Tienes la última versión (${version})`);
+  } catch (e) {
+    if (asked) failed("No se pudo comprobar")(e); // Sin conexión no se molesta: se vuelve a mirar más tarde.
+  }
+}
+function toggleUpdates() {
+  prefs.updates = !prefs.updates; save();
+  toast(prefs.updates ? "Mark avisará cuando haya una versión nueva" : "Mark ya no buscará versiones nuevas");
+  if (prefs.updates) { checkedAt = 0; checkUpdates(); } else $("#update").replaceChildren();
+}
+
 // ── Comandos y paleta ────────────────────────────────────────
 const cmd = (name, ico, run, key) => ({ name, icon: ico, run, key });
 const commands = [
@@ -435,6 +471,8 @@ const commands = [
   cmd("Exportar como HTML", "FileCode", exportHtml),
   cmd("Guardar una copia .md", "Download", exportMd),
   ...(mobile ? [] : [cmd("Imprimir o guardar como PDF", "Printer", print, "Mod+P")]),
+  cmd("Buscar actualizaciones", "Download", () => checkUpdates(true)),
+  cmd("Activar o desactivar avisos de versión nueva", "Download", toggleUpdates),
   ...formats.map((f) => cmd(f.name, f.icon, () => { if (mode === "read") setMode("edit", false); f.run(editor.view); }, f.key?.replaceAll("-", "+"))),
 ].map((c) => ({ ...c, run: () => Promise.resolve().then(c.run).catch(failed("No se pudo completar")) }));
 
@@ -542,7 +580,7 @@ ui.divider.onkeydown = (e) => { const d = { ArrowLeft: -2, ArrowRight: 2 }[e.key
 systemDark.addEventListener("change", applyTheme);
 small.addEventListener("change", () => { setSidebar(small.matches ? "closed" : prefs.sidebar); setMode(small.matches ? "edit" : prefs.mode); });
 addEventListener("focus", () => sync().catch(console.error));
-document.addEventListener("visibilitychange", () => { if (document.hidden) saveNow(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveNow(); else checkUpdates(); });
 // Con el teclado del móvil abierto, la app ocupa solo el espacio visible.
 visualViewport?.addEventListener("resize", () => {
   if (!small.matches) return root.style.removeProperty("--vh");
@@ -595,3 +633,5 @@ try {
   store.onImage(async (path) => { try { insertImage(path.split(/[\\/]/).pop(), await store.copyImage(current.key, path)); } catch (e) { failed("No se pudo insertar la imagen")(e); } });
 } catch (e) { failed("Mark no pudo arrancar")(e); }
 if (!native && "serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("sw.js").catch(console.error);
+checkUpdates();
+setInterval(() => checkUpdates(), updateEvery + 1000);

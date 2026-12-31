@@ -91,7 +91,7 @@ jobs:
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           npx tauri android init --ci
-          npx tauri icon ui/public/icon.svg -o desktop/icons
+          npx tauri icon packaging/logo/iconos.json -o desktop/icons
           npx tauri android build --apk --target aarch64
       # La clave solo existe en este paso. Siempre tiene que ser la misma: si cambia,
       # Android no deja actualizar la app sin desinstalarla.
@@ -149,7 +149,7 @@ jobs:
       - name: App
         run: |
           npx tauri ios init --ci
-          npx tauri icon ui/public/icon.svg -o desktop/icons
+          npx tauri icon packaging/logo/iconos.json -o desktop/icons
           npx tauri ios build --debug --target aarch64-sim
           mkdir salida
           app="$(find desktop/gen/apple/build -name '*.app' -type d | head -1)"

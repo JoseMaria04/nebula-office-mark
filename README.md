@@ -20,6 +20,10 @@ En las apps, los documentos son archivos `.md` normales en `Documentos/Nebula Of
 
 Las imágenes se copian en `imagenes/`, junto al documento. En la web se incrustan en el propio `.md`.
 
+## Versiones nuevas
+
+Mark avisa cuando hay una versión nueva. La app pregunta a GitHub al abrirse y cada 6 horas; solo pide el número de la última versión y no envía nada de tus documentos. La web mira la versión de su propio sitio. Se desactiva desde `Ctrl K` → «Activar o desactivar avisos de versión nueva».
+
 ## Atajos
 
 | Atajo | Acción |

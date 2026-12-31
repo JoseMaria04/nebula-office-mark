@@ -8,16 +8,20 @@ const target = process.env.CARGO_TARGET_DIR ?? "target";
 if (!process.argv.includes("--ui"))
   execFileSync("cargo", ["build", "--release", "-p", "mark-core", "--target", "wasm32-unknown-unknown"], { stdio: "inherit" });
 
+const version = /^version = "(.+)"$/m.exec(readFileSync("Cargo.toml", "utf8"))[1];
 rmSync("dist", { recursive: true, force: true });
 mkdirSync("dist");
 await build({
   entryPoints: ["ui/src/main.js", "ui/src/main.css", "ui/src/preview.css"],
   outdir: "dist", bundle: true, minify: true, format: "esm", splitting: true, target: "es2022",
+  define: { APP_VERSION: JSON.stringify(version) },
   loader: { ".woff2": "file" }, assetNames: "fonts/[name]-[hash]", chunkNames: "chunks/[hash]", logLevel: "warning",
 });
 copyFileSync("ui/index.html", "dist/index.html");
 cpSync("ui/public", "dist", { recursive: true });
 copyFileSync(`${target}/wasm32-unknown-unknown/release/mark_core.wasm`, "dist/mark_core.wasm");
+
+writeFileSync("dist/version.json", JSON.stringify({ version }));
 
 // La versión de la caché sin conexión cambia solo si cambia el contenido.
 const hash = createHash("sha256");
