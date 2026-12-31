@@ -7,7 +7,7 @@ default-members = ["crates/core", "crates/server"]
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-only"
-repository = "https://github.com/JoseMaria04/nebula-office-mark"
+repository = "https://github.com/Nebula-Syst/nebula-office-mark"
 
 [profile.release]
 opt-level = "s"
