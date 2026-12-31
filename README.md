@@ -81,6 +81,6 @@ git push origin v0.1.0
 
 ## Licencia
 
-[GPL-3.0](LICENSE). Puedes usar, modificar y compartir este programa; si distribuyes una versión modificada, tiene que llevar la misma licencia y su código.
+[AGPL-3.0](LICENSE), como el resto de Nebula Office. Puedes usar, modificar y compartir este programa; si distribuyes una versión modificada o la ofreces como servicio web, tiene que llevar la misma licencia y su código.
 
 Las tipografías Geist y Newsreader incluidas tienen licencia SIL Open Font License.
