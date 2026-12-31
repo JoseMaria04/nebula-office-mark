@@ -65,12 +65,14 @@ docker build -f packaging/linux.Dockerfile --output release/linux .
 
 ### Publicar una versión
 
-GitHub compila todo. Cambia la versión en `Cargo.toml` y `package.json`, y sube una etiqueta:
+Crea un tag y GitHub hace el resto: pone esa versión, compila todas las plataformas y publica los archivos en **Releases**.
 
 ```sh
 git tag v0.1.0
 git push origin v0.1.0
 ```
+
+Con un sufijo, como `v0.2.0-beta.1`, se marca como versión preliminar. Si falla alguna plataforma no se publica nada. Para ensayar, lanza **Actions → Compilar → Run workflow** con una versión: crea un borrador que solo ve el equipo.
 
 ## Estructura
 

@@ -1,6 +1,8 @@
 # Prueba y compila Nebula Office Mark para todas las plataformas.
 #  · En cada cambio en main, o a mano (Actions → Compilar → Run workflow).
-#  · Con una etiqueta v*: además crea la versión en Releases con todos los archivos.
+#  · Al crear un tag v*: usa el tag como versión y publica todos los archivos en Releases.
+#    Con sufijo (v1.2.0-beta.1) se marca como versión preliminar.
+#  · A mano indicando una versión: lo mismo, pero en un borrador que solo ve el equipo.
 name: Compilar
 on:
   push:
@@ -9,6 +11,13 @@ on:
     paths-ignore: ["**.md"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión para un borrador de Release (p. ej. v0.1.0). Vacío: solo compilar"
+        required: false
+
+env:
+  VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.version || '' }}
 
 permissions:
   contents: read
@@ -36,6 +45,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev libssl-dev rpm
+      - run: node packaging/version.mjs "$VERSION"
+        shell: bash
       - run: npm ci
       - run: npm run build
       - name: Pruebas
@@ -72,6 +83,8 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - run: rustup update stable && rustup default stable && rustup target add wasm32-unknown-unknown aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
+      - run: node packaging/version.mjs "$VERSION"
+        shell: bash
       - run: npm ci
       # APK de pruebas para móviles de 64 bits: se instala directamente.
       - name: APK
@@ -99,6 +112,8 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: rustup update stable && rustup default stable && rustup target add wasm32-unknown-unknown aarch64-apple-ios aarch64-apple-ios-sim
       - uses: Swatinem/rust-cache@v2
+      - run: node packaging/version.mjs "$VERSION"
+        shell: bash
       - run: npm ci
       # El simulador no necesita cuenta de desarrollador; un iPhone real, sí.
       - name: App
@@ -115,15 +130,30 @@ jobs:
 
   publicar:
     name: Release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.version != ''
+    # Solo si han salido bien todas: nunca se publica una versión incompleta.
     needs: [escritorio, android, ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/download-artifact@v8
         with: { path: salida, merge-multiple: true }
-      - run: gh release create "$TAG" salida/* --repo "$GITHUB_REPOSITORY" --title "Nebula Office Mark $TAG" --generate-notes
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+      - name: Publicar
+        run: |
+          cd salida
+          for f in *' '*; do [ -e "$f" ] && mv "$f" "${f// /-}"; done
+          sha256sum * > /tmp/SHA256SUMS.txt && mv /tmp/SHA256SUMS.txt .
+          ls -la
+          tag="v${VERSION#v}"
+          opciones=()
+          [[ "$tag" == *-* ]] && opciones+=(--prerelease)
+          [[ "$GITHUB_REF" == refs/tags/* ]] || opciones+=(--draft --target "$GITHUB_SHA")
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" * --clobber
+          else
+            gh release create "$tag" * --title "Nebula Office Mark $tag" --generate-notes "${opciones[@]}"
+          fi
