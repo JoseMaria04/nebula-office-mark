@@ -78,7 +78,7 @@ git push origin v0.1.0
 
 El APK de Android se firma siempre con la clave común de Nebula Office, guardada en los secretos `ANDROID_KEYSTORE_BASE64` y `ANDROID_KEYSTORE_PASSWORD` del repositorio.
 
-Con un sufijo, como `v0.2.0-beta.1`, se marca como versión preliminar. Si falla alguna plataforma no se publica nada. Para ensayar, lanza **Actions → Compilar → Run workflow** con una versión: crea un borrador que solo ve el equipo.
+Con un sufijo, como `v0.2.0-beta.1`, se marca como versión preliminar. Si falla Windows, Linux, la web o Android no se publica nada; iOS se añade a la versión cuando termina. Para ensayar, lanza **Actions → Compilar → Run workflow** con una versión: crea un borrador que solo ve el equipo.
 
 ## Estructura
 

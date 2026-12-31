@@ -161,8 +161,9 @@ jobs:
   publicar:
     name: Release
     if: startsWith(github.ref, 'refs/tags/v') || inputs.version != ''
-    # Solo si han salido bien todas: nunca se publica una versión incompleta.
-    needs: [escritorio, android, ios]
+    # Espera a Windows, Linux, web y Android. iOS se añade después: a veces GitHub
+    # tarda mucho en tener un Mac libre y no debe retener la versión.
+    needs: [escritorio, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -171,7 +172,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/download-artifact@v8
-        with: { path: salida, merge-multiple: true }
+        with: { path: salida, merge-multiple: true, pattern: "{Windows,Linux,Android}" }
       - name: Publicar
         run: |
           cd salida
@@ -189,3 +190,23 @@ jobs:
           else
             gh release create "$tag" * --title "Nebula Office Mark $tag" --generate-notes "${opciones[@]}"
           fi
+
+  publicar-ios:
+    name: Añadir iOS a la Release
+    needs: [publicar, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { path: salida, name: iOS-simulador }
+      - run: |
+          cd salida
+          tag="v${VERSION#v}"
+          gh release download "$tag" -p SHA256SUMS.txt
+          sed -i '/ios-simulador/d' SHA256SUMS.txt
+          sha256sum *.zip >> SHA256SUMS.txt
+          gh release upload "$tag" * --clobber
