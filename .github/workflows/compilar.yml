@@ -154,6 +154,8 @@ jobs:
           [[ "$GITHUB_REF" == refs/tags/* ]] || opciones+=(--draft --target "$GITHUB_SHA")
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" * --clobber
+            # Si había un borrador de ensayo, el tag lo convierte en versión publicada.
+            if [[ "$GITHUB_REF" == refs/tags/* ]]; then gh release edit "$tag" --draft=false; fi
           else
             gh release create "$tag" * --title "Nebula Office Mark $tag" --generate-notes "${opciones[@]}"
           fi
