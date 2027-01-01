@@ -5,9 +5,12 @@ import { store } from "./store.js";
 const clean = { FORBID_TAGS: ["style", "form"], ADD_ATTR: ["target"] };
 const external = /^(https?|mailto|tel):/i;
 
-export function createPreview(pane, page, { onTask }) {
+export function createPreview(pane, page, { onTask, onLink, findImage }) {
   let blocks = []; // { line, html, el }
   let key = null;
+
+  // En la web la dirección de la imagen llega más tarde.
+  const setSource = (img, get) => Promise.resolve().then(get).then((src) => { img.src = src; }, () => {});
 
   function build(html) {
     const el = document.createElement("div");
@@ -15,8 +18,21 @@ export function createPreview(pane, page, { onTask }) {
     el.innerHTML = DOMPurify.sanitize(html, clean);
     for (const img of el.querySelectorAll("img")) {
       const src = img.getAttribute("src") ?? "";
-      if (src && !/^([a-z][a-z\d+.-]+:|\/\/)/i.test(src)) try { img.src = store.imageSrc(src, key); } catch {}
+      if (src && !/^([a-z][a-z\d+.-]+:|\/\/)/i.test(src)) { const doc = key; img.removeAttribute("src"); setSource(img, () => store.imageSrc(src, doc)); }
       img.loading = "lazy";
+    }
+    // ![[foto.png]] muestra la imagen; con otro documento queda como enlace.
+    for (const span of el.querySelectorAll("[data-wiki-embed]")) {
+      const target = span.dataset.wikiEmbed, found = findImage(target);
+      if (found) {
+        const img = Object.assign(document.createElement("img"), { alt: found.name, loading: "lazy" });
+        setSource(img, () => store.fileSrc(found.key));
+        span.replaceWith(img);
+      } else {
+        const a = Object.assign(document.createElement("a"), { href: "#", textContent: span.textContent });
+        a.dataset.wiki = target;
+        span.replaceWith(a);
+      }
     }
     for (const code of el.querySelectorAll("pre > code[class*='language-']")) {
       const lang = /language-(\S+)/.exec(code.className)[1];
@@ -61,9 +77,15 @@ export function createPreview(pane, page, { onTask }) {
     const a = e.target.closest("a[href]");
     if (!a) return;
     e.preventDefault();
-    const href = a.getAttribute("href");
+    const href = a.getAttribute("href"), tab = e.ctrlKey || e.metaKey;
+    if (a.dataset.wiki !== undefined) return onLink(a.dataset.wiki, { wiki: true, tab });
     if (href.startsWith("#")) goTo(decodeURIComponent(href.slice(1)));
     else if (external.test(href)) store.openLink(href);
+    else if (!/^([a-z][a-z\d+.-]+:|\/\/)/i.test(href)) {
+      let path = href;
+      try { path = decodeURIComponent(href); } catch {}
+      onLink(path, { tab });
+    }
   });
 
   function goTo(id) {

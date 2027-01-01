@@ -13,8 +13,13 @@
 </head>
 <body>
   <header id="topbar" data-tauri-drag-region>
-    <button class="icon" id="btn-sidebar" aria-label="Mostrar u ocultar documentos" data-icon="PanelLeft"></button>
+    <div class="nav">
+      <button class="icon" id="btn-sidebar" aria-label="Mostrar u ocultar la carpeta" data-icon="PanelLeft"></button>
+      <button class="icon" id="btn-back" aria-label="Atrás" data-icon="ArrowLeft" disabled></button>
+      <button class="icon" id="btn-forward" aria-label="Adelante" data-icon="ArrowRight" disabled></button>
+    </div>
     <div id="title" data-tauri-drag-region>
+      <span id="crumbs"><bdi></bdi></span>
       <input id="doc-name" aria-label="Nombre del documento" spellcheck="false" autocomplete="off">
       <span id="save-state" role="status"></span>
     </div>
@@ -35,22 +40,34 @@
   </header>
 
   <div id="body">
-    <aside id="sidebar" aria-label="Documentos e índice">
+    <aside id="sidebar" aria-label="Carpeta e índice">
       <section class="docs">
-        <header><h2 id="library-name">Documentos</h2>
-          <button class="icon" id="btn-open" aria-label="Abrir archivo .md" data-icon="FolderOpen"></button>
-          <button class="icon" id="btn-new" aria-label="Nuevo documento" data-icon="Plus"></button></header>
-        <ul id="doc-list"></ul>
+        <header>
+          <button id="btn-folder" aria-haspopup="menu" title="Cambiar de carpeta"><h2 id="library-name"></h2><span data-icon="ChevronDown"></span></button>
+          <button class="icon" id="btn-open" aria-label="Abrir carpeta" data-icon="FolderOpen"></button>
+          <button class="icon" id="btn-new-folder" aria-label="Nueva carpeta" data-icon="FolderPlus"></button>
+          <button class="icon" id="btn-new" aria-label="Nuevo documento" data-icon="FilePlus"></button>
+        </header>
+        <input id="search" type="search" placeholder="Buscar en la carpeta" aria-label="Buscar en la carpeta" autocomplete="off" spellcheck="false">
+        <ul id="outside" hidden></ul>
+        <p id="tree-note" hidden></p>
+        <ul id="tree" role="tree" aria-label="Archivos"></ul>
+        <ul id="found" aria-label="Resultados" hidden></ul>
       </section>
       <section class="outline">
         <header><h2>En esta página</h2></header>
         <ul id="outline"></ul>
       </section>
+      <div id="grip" role="separator" aria-orientation="vertical" aria-label="Ajustar el ancho de la barra" tabindex="0"></div>
     </aside>
     <div id="scrim"></div>
     <main id="main">
     <div id="tabs" role="tablist" aria-label="Documentos abiertos" hidden></div>
     <div id="toolbar" role="toolbar" aria-label="Herramientas"></div>
+    <div id="empty">
+      <p id="empty-text"></p>
+      <div><button class="primary" id="empty-new">Nuevo documento</button><button id="empty-open">Abrir carpeta</button></div>
+    </div>
     <div id="panes">
       <section id="editor" aria-label="Editor"><h2 class="panel-name"><span data-icon="Pencil"></span>Editor</h2><div id="text"></div></section>
       <div id="divider" role="separator" aria-orientation="vertical" aria-label="Ajustar ancho" tabindex="0"></div>
@@ -67,6 +84,7 @@
     <ul id="palette-list" role="listbox"></ul>
   </dialog>
   <dialog id="confirm"><form method="dialog"><p></p><menu><button value="no">Cancelar</button><button value="yes" class="danger"></button></menu></form></dialog>
+  <dialog id="viewer" aria-label="Imagen"><img alt=""><footer><span></span><button class="icon" aria-label="Cerrar" data-icon="X"></button></footer></dialog>
   <div id="update" role="status"></div>
   <div id="toast" role="status"></div>
   <script type="module" src="main.js"></script>

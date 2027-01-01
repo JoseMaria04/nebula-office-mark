@@ -1926,7 +1926,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "mark-core"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "pulldown-cmark",
  "pulldown-latex",
@@ -2068,7 +2068,7 @@ dependencies = [
 
 [[package]]
 name = "nebula-mark"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "percent-encoding",
  "serde",
@@ -2083,11 +2083,12 @@ dependencies = [
  "tauri-plugin-window-state",
  "tempfile",
  "trash",
+ "unicode-normalization",
 ]
 
 [[package]]
 name = "nebula-mark-web"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "rust-embed",
  "tauri-winres",
@@ -4022,6 +4023,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "tinyvec"
+version = "1.13.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
+
+[[package]]
 name = "tokio"
 version = "1.55.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4265,6 +4272,15 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "unicode-normalization"
+version = "0.1.26"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
+dependencies = [
+ "tinyvec",
+]
 
 [[package]]
 name = "unicode-segmentation"

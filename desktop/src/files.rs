@@ -1,23 +1,50 @@
 //! Operaciones con archivos, sin depender de Tauri.
 
 use serde::Serialize;
+use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
 use std::{
     fs, io,
+    collections::VecDeque,
     path::{Path, PathBuf},
-    time::UNIX_EPOCH,
+    sync::atomic::{AtomicUsize, Ordering::Relaxed},
+    time::{Duration, Instant, UNIX_EPOCH},
 };
 
 pub type Result<T> = std::result::Result<T, String>;
 
-const MAX_DEPTH: usize = 6;
-const MAX_FILES: usize = 3000;
+const MAX_DEPTH: usize = 24;
+const MAX_ENTRIES: usize = 20_000;
+/// Una carpeta enorme o un disco lento no dejan la app esperando.
+const MAX_TIME: Duration = Duration::from_secs(6);
+/// Al buscar se saltan los archivos mayores.
+const MAX_SEARCHED: u64 = 4 * 1024 * 1024;
+const MAX_FOUND: usize = 200;
+
+#[derive(Serialize, Clone, Copy, PartialEq, Debug)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Dir,
+    Doc,
+    Image,
+}
 
 #[derive(Serialize)]
-pub struct File {
+pub struct Entry {
     pub key: PathBuf,
+    /// Sin extensión en los documentos.
     pub name: String,
+    pub ext: String,
+    /// Carpeta que lo contiene, relativa a la raíz y con `/`.
     pub dir: String,
+    pub kind: Kind,
     pub modified: f64,
+}
+
+#[derive(Serialize)]
+pub struct Tree {
+    pub entries: Vec<Entry>,
+    /// Había demasiado y falta una parte.
+    pub partial: bool,
 }
 
 #[derive(Serialize)]
@@ -51,31 +78,131 @@ fn modified(path: &Path) -> io::Result<f64> {
     Ok(time.duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_micros() as f64 / 1000.0))
 }
 
-pub fn list(root: &Path) -> Vec<File> {
-    fn walk(root: &Path, dir: &Path, depth: usize, out: &mut Vec<File>) {
-        let Ok(entries) = fs::read_dir(dir) else { return };
+/// Carpetas, documentos e imágenes de `root`. Va por niveles: si hay que cortar,
+/// falta lo más profundo.
+pub fn list(root: &Path) -> Tree {
+    let start = Instant::now();
+    let mut tree = Tree { entries: Vec::new(), partial: false };
+    let mut pending = VecDeque::from([(root.to_path_buf(), String::new(), 0)]);
+    while let Some((path, dir, depth)) = pending.pop_front() {
+        let Ok(entries) = fs::read_dir(&path) else { continue };
         for entry in entries.flatten() {
-            let path = entry.path();
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if name.starts_with('.') || out.len() >= MAX_FILES {
-                continue;
+            if tree.entries.len() >= MAX_ENTRIES || start.elapsed() > MAX_TIME {
+                tree.partial = true;
+                return tree;
             }
+            let path = entry.path();
+            let file = entry.file_name().to_string_lossy().into_owned();
             // file_type no sigue enlaces: así no hay ciclos.
             let Ok(kind) = entry.file_type() else { continue };
-            if kind.is_dir() {
-                if depth < MAX_DEPTH && name != "node_modules" && name != "target" {
-                    walk(root, &path, depth + 1, out);
-                }
-            } else if is_markdown(&path) {
-                let dir = dir.strip_prefix(root).unwrap_or(dir).to_string_lossy().replace('\\', "/");
-                out.push(File { name: name_of(&path), dir, modified: modified(&path).unwrap_or(0.0), key: path });
+            if file.starts_with('.') {
+                continue;
             }
+            let kind = if kind.is_dir() {
+                if file == "node_modules" || file == "target" || file.starts_with('$') {
+                    continue;
+                }
+                if depth < MAX_DEPTH {
+                    let inner = if dir.is_empty() { file.clone() } else { format!("{dir}/{file}") };
+                    pending.push_back((path.clone(), inner, depth + 1));
+                }
+                Kind::Dir
+            } else if is_markdown(&path) {
+                Kind::Doc
+            } else if is_image(&path) {
+                Kind::Image
+            } else {
+                continue;
+            };
+            tree.entries.push(Entry {
+                name: if kind == Kind::Doc { name_of(&path) } else { file },
+                ext: match kind {
+                    Kind::Dir => String::new(),
+                    _ => path.extension().unwrap_or_default().to_string_lossy().to_lowercase(),
+                },
+                modified: if kind == Kind::Doc { modified(&path).unwrap_or(0.0) } else { 0.0 },
+                dir: dir.clone(),
+                kind,
+                key: path,
+            });
         }
     }
-    let mut out = Vec::new();
-    walk(root, root, 0, &mut out);
-    out.sort_by(|a, b| b.modified.total_cmp(&a.modified));
-    out
+    tree
+}
+
+/// Minúsculas y sin acentos.
+pub fn fold(text: &str) -> String {
+    text.nfd().filter(|c| !is_combining_mark(*c)).flat_map(char::to_lowercase).collect()
+}
+
+#[derive(Serialize)]
+pub struct Hit {
+    /// Línea del documento, desde 0.
+    pub line: usize,
+    pub text: String,
+}
+
+#[derive(Serialize)]
+pub struct Found {
+    pub key: PathBuf,
+    pub hits: Vec<Hit>,
+    /// Líneas con el texto, aunque no quepan en `hits`.
+    pub total: usize,
+}
+
+/// Busca un texto dentro de los documentos. `stale` corta una búsqueda que ya
+/// no interesa.
+pub fn search(root: &Path, query: &str, stale: impl Fn() -> bool + Sync) -> Vec<Found> {
+    let query = fold(query.trim());
+    if query.is_empty() {
+        return Vec::new();
+    }
+    let docs: Vec<Entry> = list(root).entries.into_iter().filter(|e| e.kind == Kind::Doc).collect();
+    // Casi todo el tiempo se va en abrir archivos: varios hilos lo reparten.
+    let (next, count) = (AtomicUsize::new(0), AtomicUsize::new(0));
+    let work = || {
+        let mut out = Vec::new();
+        while count.load(Relaxed) < MAX_FOUND && !stale() {
+            let i = next.fetch_add(1, Relaxed);
+            let Some(entry) = docs.get(i) else { break };
+            if let Some(found) = search_in(&entry.key, &query) {
+                count.fetch_add(1, Relaxed);
+                out.push((i, found));
+            }
+        }
+        out
+    };
+    let mut out: Vec<(usize, Found)> = std::thread::scope(|scope| {
+        let threads: Vec<_> = (0..8).map(|_| scope.spawn(work)).collect();
+        threads.into_iter().flat_map(|t| t.join().unwrap_or_default()).collect()
+    });
+    out.sort_by_key(|(i, _)| *i);
+    out.truncate(MAX_FOUND);
+    out.into_iter().map(|(_, found)| found).collect()
+}
+
+fn search_in(path: &Path, query: &str) -> Option<Found> {
+    if fs::metadata(path).ok()?.len() > MAX_SEARCHED {
+        return None;
+    }
+    let text = fs::read_to_string(path).ok()?;
+    let mut found = Found { key: path.into(), hits: Vec::new(), total: 0 };
+    for (line, text) in text.lines().enumerate() {
+        let folded = fold(text);
+        let Some(at) = folded.find(query) else { continue };
+        found.total += 1;
+        if found.hits.len() < 4 {
+            // El trozo alrededor de la primera coincidencia.
+            let before = folded[..at].chars().count().saturating_sub(24);
+            let start = if text.chars().count() > 90 { before } else { 0 };
+            let mut piece: String = text.chars().skip(start).take(160).collect();
+            if start > 0 {
+                piece.insert(0, '…');
+            }
+            found.hits.push(Hit { line, text: piece.trim().into() });
+        }
+    }
+    (found.total > 0).then_some(found)
 }
 
 pub fn read(path: &Path) -> Result<Doc> {
@@ -180,13 +307,48 @@ pub fn save_image(doc: &Path, name: &str, bytes: &[u8]) -> Result<String> {
     unreachable!()
 }
 
+pub fn create_dir(parent: &Path, name: &str) -> Result<PathBuf> {
+    let name = safe_name(name)?;
+    for n in 1.. {
+        let path = parent.join(if n == 1 { name.clone() } else { format!("{name} {n}") });
+        match fs::create_dir(&path) {
+            Ok(()) => return Ok(path),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(explain(e)),
+        }
+    }
+    unreachable!()
+}
+
+/// Cambia el nombre de una carpeta o de un archivo, que conserva su extensión.
 pub fn rename(path: &Path, name: &str) -> Result<PathBuf> {
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("md");
-    let to = path.with_file_name(format!("{}.{ext}", safe_name(name)?));
+    let name = safe_name(name)?;
+    let to = if path.is_dir() {
+        path.with_file_name(name)
+    } else {
+        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("md");
+        path.with_file_name(format!("{name}.{ext}"))
+    };
     // En Windows, cambiar solo mayúsculas apunta al mismo archivo.
     let same = fs::canonicalize(&to).ok().is_some_and(|t| fs::canonicalize(path).ok() == Some(t));
     if to.exists() && !same {
-        return Err("ya hay un documento con ese nombre".into());
+        return Err("ya hay algo con ese nombre".into());
+    }
+    fs::rename(path, &to).map_err(explain)?;
+    Ok(to)
+}
+
+/// Mueve un archivo o una carpeta entera dentro de `dir`, sin pisar nada.
+pub fn move_to(path: &Path, dir: &Path) -> Result<PathBuf> {
+    if dir.starts_with(path) {
+        return Err("una carpeta no puede ir dentro de sí misma".into());
+    }
+    let to = dir.join(path.file_name().ok_or("el nombre no es válido")?);
+    if to == path {
+        return Ok(to);
+    }
+    if to.exists() {
+        return Err("en esa carpeta ya hay algo con ese nombre".into());
     }
     fs::rename(path, &to).map_err(explain)?;
     Ok(to)
@@ -216,7 +378,7 @@ mod tests {
         assert!(!a.exists() && c.exists());
         let c = rename(&c, "NUEVA").unwrap();
         assert_eq!(name_of(&c), "NUEVA");
-        assert_eq!(list(dir.path()).len(), 2); // sin temporales olvidados
+        assert_eq!(list(dir.path()).entries.len(), 2); // sin temporales olvidados
     }
 
     #[test]
@@ -252,14 +414,53 @@ mod tests {
     }
 
     #[test]
-    fn lista_solo_markdown() {
+    fn arbol_de_carpetas() {
         let dir = tempfile::tempdir().unwrap();
-        fs::create_dir_all(dir.path().join("sub/.git")).unwrap();
-        fs::write(dir.path().join("sub/x.MD"), "").unwrap();
-        fs::write(dir.path().join("sub/.git/y.md"), "").unwrap();
-        fs::write(dir.path().join("z.png"), "").unwrap();
-        let files = list(dir.path());
-        assert_eq!(files.len(), 1);
-        assert_eq!((files[0].name.as_str(), files[0].dir.as_str()), ("x", "sub"));
+        let root = dir.path();
+        fs::create_dir_all(root.join("sub/.git")).unwrap();
+        fs::create_dir_all(root.join("sub/vacía")).unwrap();
+        fs::create_dir_all(root.join("node_modules/x")).unwrap();
+        fs::write(root.join("sub/vacía/x.MD"), "").unwrap();
+        fs::write(root.join("sub/.git/y.md"), "").unwrap();
+        fs::write(root.join("z.png"), "").unwrap();
+        fs::write(root.join("programa.exe"), "").unwrap();
+        let tree = list(root);
+        let mut all: Vec<_> = tree.entries.iter().map(|e| (e.dir.as_str(), e.name.as_str(), e.kind)).collect();
+        all.sort_by_key(|e| (e.0, e.1));
+        assert_eq!(all, [("", "sub", Kind::Dir), ("", "z.png", Kind::Image), ("sub", "vacía", Kind::Dir), ("sub/vacía", "x", Kind::Doc)]);
+        assert!(!tree.partial);
+    }
+
+    #[test]
+    fn mover_y_renombrar_carpetas() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let a = create_dir(root, "a").unwrap();
+        assert_eq!(create_dir(root, "a").unwrap(), root.join("a 2"));
+        let doc = create(&a, "nota", "uno").unwrap();
+        let b = rename(&root.join("a 2"), "b.1").unwrap();
+        assert_eq!(b, root.join("b.1"));
+        let moved = move_to(&a, &b).unwrap();
+        assert!(!doc.exists() && moved.join("nota.md").exists());
+        assert!(move_to(&b, &moved).is_err()); // dentro de sí misma
+        create(root, "nota", "dos").unwrap();
+        assert!(move_to(&root.join("nota.md"), &moved).is_err()); // no pisa
+        assert_eq!(read(&moved.join("nota.md")).unwrap().text, "uno");
+        assert_eq!(read(&root.join("nota.md")).unwrap().text, "dos");
+    }
+
+    #[test]
+    fn buscar_en_la_carpeta() {
+        let dir = tempfile::tempdir().unwrap();
+        create(dir.path(), "a", "nada\nLa CANCIÓN del año\ncancion").unwrap();
+        create(dir.path(), "b", &format!("{} canción {}", "ñ ".repeat(200), "x ".repeat(200))).unwrap();
+        create(dir.path(), "c", "otra cosa").unwrap();
+        let mut found = search(dir.path(), " cancion ", || false);
+        found.sort_by(|a, b| a.key.cmp(&b.key));
+        assert_eq!(found.len(), 2);
+        assert_eq!((found[0].total, found[0].hits[0].line), (2, 1));
+        assert!(found[1].hits[0].text.starts_with('…') && found[1].hits[0].text.contains("canción"));
+        assert!(search(dir.path(), "cancion", || true).is_empty());
+        assert!(search(dir.path(), "  ", || false).is_empty());
     }
 }

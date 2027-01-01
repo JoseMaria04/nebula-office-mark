@@ -16,7 +16,25 @@ Cada versión se publica en **Releases**. Las compilaciones de cada cambio está
 | Android | `Nebula-Office-Mark-android.apk` (64 bits) |
 | iOS | Solo simulador, por ahora |
 
-En las apps, los documentos son archivos `.md` normales en `Documentos/Nebula Office/Mark` (se puede elegir otra carpeta). En la web se guardan en el navegador: no se sincronizan entre dispositivos, así que exporta lo que quieras conservar.
+En las apps, los documentos son archivos `.md` normales en `Documentos/Nebula Office/Mark`. En la web se guardan en el navegador: no se sincronizan entre dispositivos, así que exporta lo que quieras conservar.
+
+## Carpetas
+
+Abre cualquier carpeta con `Ctrl Mayús O`, arrastrándola a la ventana o con `nebula-mark ruta/a/la/carpeta`. No hay que prepararla ni convertirla en nada, y Mark no guarda archivos suyos dentro.
+
+- **Árbol** con subcarpetas, documentos e imágenes. Clic derecho para crear, renombrar, mover o eliminar; también se puede arrastrar.
+- **Buscar en la carpeta** (`Ctrl Mayús F`): nombres y contenido, sin distinguir acentos ni mayúsculas.
+- **Enlaces** entre documentos: `[texto](otra/nota.md)` y `[[Nota]]`, que Mark completa al escribir `[[`. `![[foto.png]]` muestra una imagen.
+- Cada carpeta recuerda sus pestañas. `Ctrl` + clic abre en una pestaña nueva.
+
+| Dónde | Carpetas |
+| --- | --- |
+| Windows y Linux | Cualquiera del disco |
+| Web en Chrome y Edge | Cualquiera del disco, con permiso del navegador. Sus subcarpetas no se pueden mover ni renombrar |
+| Web en otros navegadores | Se importa una copia de los documentos |
+| Android e iOS | Las que crees dentro de Mark |
+
+Al mover un documento, Mark ajusta sus enlaces relativos. Los que apuntan a él desde otros documentos no cambian; `[[Nota]]` sigue funcionando porque busca por nombre.
 
 Las imágenes se copian en `imagenes/`, junto al documento. En la web se incrustan en el propio `.md`.
 
@@ -37,7 +55,10 @@ Se desactiva desde `Ctrl K` → «Activar o desactivar actualizaciones».
 | Atajo | Acción |
 | --- | --- |
 | `Ctrl K` | Buscar documentos, títulos y comandos |
-| `Ctrl N` (`Ctrl Alt N` en la web) / `Ctrl O` | Nuevo / abrir |
+| `Ctrl N` (`Ctrl Alt N` en la web) / `Ctrl O` | Nuevo / abrir archivo |
+| `Ctrl Mayús O` / `Ctrl Mayús F` | Abrir carpeta / buscar en ella |
+| `Alt ←` / `Alt →` | Documento anterior / siguiente |
+| `F2` / `Supr` | Renombrar / eliminar en el árbol |
 | `Ctrl S` / `Ctrl Mayús S` | Guardar ya / guardar como |
 | `Ctrl Tab` / `Ctrl W` | Cambiar / cerrar pestaña (en la app) |
 | `Ctrl Z` / `Ctrl Y` | Deshacer / rehacer |
